@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="id"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cek Dulu: pemindai link dan APK</title>
+<style>
+:root{box-sizing:border-box;--bg:#f2f5fb;--card:#fff;--ink:#14224a;--mut:#566389;--line:#d3daec;--act:#2745c5;--on:#fff;--red:#c0262c;--amb:#8a5a00;color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0d1430;--card:#172047;--ink:#e8ecfb;--mut:#a3afd6;--line:#2e3a6b;--act:#8fa5ff;--on:#0d1430;--red:#ff8a8a;--amb:#f2bd55;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0d1430;--card:#172047;--ink:#e8ecfb;--mut:#a3afd6;--line:#2e3a6b;--act:#8fa5ff;--on:#0d1430;--red:#ff8a8a;--amb:#f2bd55;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:inherit}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:24px 16px 48px}h1{font-size:2.2rem;margin:0;text-align:center}h2{font-size:1.1rem;margin:24px 0 8px}p{color:var(--mut)}header p{text-align:center;margin:4px 0 20px}
+.tabs{display:flex;border-bottom:2px solid var(--line)}.tabs button{flex:1;background:none;color:var(--mut);border:0;border-bottom:4px solid transparent;border-radius:0}
+.tabs button[aria-selected=true]{color:var(--act);border-bottom-color:var(--act)}
+input,button{font:inherit;width:100%;padding:13px;border-radius:6px;border:2px solid var(--line);background:var(--card);color:var(--ink);margin-top:12px}
+button{background:var(--act);border:0;color:var(--on);font-weight:700;cursor:pointer}.tabs button{margin:0}
+.box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:0 14px;overflow-wrap:anywhere}
+.score{display:flex;gap:16px;align-items:center;margin-top:24px;padding:16px 14px}
+.ring{flex:none;width:96px;height:96px;border-radius:50%;display:grid;place-content:center;font-size:1.6rem;font-weight:800;background:radial-gradient(var(--card) 62%,transparent 64%),conic-gradient(var(--red) var(--p),var(--line) 0)}
+.row{padding:10px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}.row small{display:block;color:var(--mut)}
+.bad b{color:var(--red)}.warn b{color:var(--amb)}.ok b{color:var(--mut)}a{color:var(--act)}[hidden]{display:none}
+</style></head><body><main>
+<header><h1>Cek Dulu</h1><p>Pindai link dan file APK yang mencurigakan. File tidak diunggah.</p></header>
+<div class="tabs" role="tablist"><button role="tab" id="t1" aria-selected="true">URL</button><button role="tab" id="t2" aria-selected="false">File APK</button></div>
+<div id="p1"><input id="url" placeholder="Tempel link di sini" aria-label="Link" autocapitalize="off"><button id="go">Pindai URL</button></div>
+<div id="p2" hidden><input id="file" type="file" accept=".apk,application/vnd.android.package-archive" aria-label="File APK"></div>
+<div id="res" aria-live="polite"></div>
+<p>Skor berasal dari aturan pola di halaman ini, bukan mesin antivirus. Skor 0 bukan jaminan aman. Jika sudah terlanjur memasang: matikan internet, hapus aplikasinya, ganti kata sandi dari perangkat lain, dan hubungi bank.</p>
+<footer style="text-align:center;color:var(--mut)">Dibuat oleh <strong>sanzz</strong></footer>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e};
+let job=0;
+function tab(n){job++;for(const i of[1,2]){$('t'+i).setAttribute('aria-selected',i===n);$('p'+i).hidden=i!==n}$('res').textContent=''}
+$('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(2);
+// check: [nama, level (bad|warn|ok), keterangan]
+const C=(n,hit,lvl,yes,no)=>[n,hit?lvl:'ok',hit?yes:no];
+function report(target,checks,data,vt){
+ const r=$('res');r.textContent='';
+ const n=checks.filter(c=>c[1]!=='ok').length,bad=checks.some(c=>c[1]==='bad');
+ const top=el('div','','box score'),ring=el('div',n+'/'+checks.length,'ring');ring.style.setProperty('--p',n/checks.length*100+'%');
+ const info=el('div');info.append(el('strong',bad?'Terdeteksi berbahaya':n?'Mencurigakan':'Tidak ada tanda terdeteksi'),el('div',target));top.append(ring,info);r.append(top);
+ const list=(title,rows)=>{r.append(el('h2',title));const b=el('div','','box');rows.forEach(([name,lvl,desc])=>{const d=el('div','','row '+lvl);d.append(el('b',name),el('small',desc));b.append(d)});r.append(b)};
+ list('Data mencurigakan',data.length?data:[['Tidak ada','ok','Tidak ada data yang cocok dengan pola.']]);
+ const rank={bad:0,warn:1,ok:2};list('Hasil tiap pemeriksaan',[...checks].sort((a,b)=>rank[a[1]]-rank[b[1]]));
+ if(vt){const a=el('a','Bandingkan dengan puluhan antivirus di VirusTotal');a.href=vt;a.target='_blank';a.rel='noopener';r.append(el('h2','Pemeriksaan lanjutan'),a)}
+}
+const brands={bca:['bca.co.id','klikbca.com'],bri:['bri.co.id'],bni:['bni.co.id'],mandiri:['bankmandiri.co.id'],dana:['dana.id'],gopay:['gopay.co.id','gojek.com'],shopee:['shopee.co.id'],tokopedia:['tokopedia.com'],whatsapp:['whatsapp.com'],facebook:['facebook.com'],instagram:['instagram.com'],google:['google.com','google.co.id'],paypal:['paypal.com']};
+const short=/^(bit\.ly|tinyurl\.com|s\.id|t\.co|cutt\.ly|is\.gd|rb\.gy)$/;
+function scanUrl(){
+ job++;let raw=$('url').value.trim(),u;
+ try{if(!raw||/\s/.test(raw))throw 0;u=new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw)?raw:'https://'+raw);if(!/^https?:$/.test(u.protocol)||!u.hostname.includes('.'))throw 0}catch(e){$('res').textContent='Masukkan alamat web yang lengkap, contoh: contoh.com/halaman';return}
+ const h=u.hostname.replace(/\.$/,''),p=(u.pathname+u.search).toLowerCase(),norm=h.replace(/0/g,'o').replace(/1/g,'l');
+ const fake=Object.entries(brands).find(([k,ok])=>!ok.some(d=>h===d||h.endsWith('.'+d))&&(k.length>4?norm.includes(k):norm.split(/[.-]/).includes(k)));
+ const words=(h+p).match(/login|verif\w*|hadiah|bonus|klaim|claim|secure|undian|gratis/g);
+ const tld=h.match(/\.(xyz|top|click|tk|ml|cf|gq|icu|buzz|zip|mov|cfd|sbs)$/);
+ const checks=[
+  C('Peniruan merek',fake,'bad',fake&&'Menyebut "'+fake[0]+'", bukan domain resmi '+fake[1][0],'Tidak meniru merek dalam daftar'),
+  C('Alamat IP',/^[\d.]+$/.test(h),'bad','Memakai angka IP, bukan nama domain','Memakai nama domain'),
+  C('Tanda @ penyamar',u.username||u.password,'bad','Tujuan asli disamarkan','Tidak ada'),
+  C('Unduhan APK',/\.apk($|\?)/.test(p),'bad','Mengunduh aplikasi di luar toko resmi','Bukan link APK'),
+  C('Karakter tiruan',h.includes('xn--'),'bad','Domain memakai karakter asing','Tidak ada'),
+  C('Enkripsi',/^http:/i.test(raw),'warn','Memakai http tanpa enkripsi','Memakai https'),
+  C('Link pendek',short.test(h),'warn','Tujuan asli tersembunyi','Bukan link pendek yang dikenal'),
+  C('Akhiran domain',tld,'warn',tld&&'.'+tld[1]+' sering dipakai penipu','Akhiran umum'),
+  C('Kata pancingan',words,'warn',words&&words.join(', '),'Tidak ditemukan'),
+  C('Domain rumit',h.split('.').length>4||(h.match(/-/g)||[]).length>2,'warn','Terlalu banyak titik atau tanda hubung','Wajar')];
+ const data=checks.filter(c=>c[1]!=='ok').map(c=>[c[0],c[1],c[2]]);
+ if(data.length)data.unshift(['Domain tujuan','warn',h],['Path dan parameter','warn',u.pathname+u.search]);
+ report(u.href,checks,data,'https://www.virustotal.com/gui/search/'+encodeURIComponent(h));
+}
+$('go').onclick=scanUrl;$('url').onkeydown=e=>{if(e.key==='Enter')scanUrl()};
+const perms={READ_SMS:['bad','Membaca SMS dan OTP'],RECEIVE_SMS:['bad','Menyadap SMS masuk'],SEND_SMS:['warn','Mengirim SMS'],BIND_ACCESSIBILITY_SERVICE:['bad','Bisa mengendalikan layar'],BIND_NOTIFICATION_LISTENER_SERVICE:['bad','Membaca notifikasi'],SYSTEM_ALERT_WINDOW:['warn','Menimpa layar aplikasi lain'],REQUEST_INSTALL_PACKAGES:['warn','Memasang aplikasi lain'],BIND_DEVICE_ADMIN:['bad','Menjadi admin perangkat'],READ_CONTACTS:['warn','Membaca kontak'],READ_CALL_LOG:['warn','Membaca riwayat panggilan'],RECORD_AUDIO:['warn','Merekam suara'],CAMERA:['warn','Memakai kamera']};
+$('file').onchange=async e=>{
+ const f=e.target.files[0],id=++job;if(!f)return;
+ const res=$('res');res.textContent='Memindai…';
+ try{
+  if(f.size>100e6)throw new Error('File lebih dari 100 MB, terlalu besar untuk dipindai di sini.');
+  const buf=await f.arrayBuffer(),lure=/undangan|resi|paket|tagihan|surat|tilang|foto|\.(pdf|jpg)\.apk$/i.test(f.name);
+  let text='',code='',read=true,partial=false;
+  try{
+   const zip=await JSZip.loadAsync(buf),m=zip.file('AndroidManifest.xml');if(!m)throw 0;
+   const b=await m.async('uint8array'),w=new TextDecoder('utf-16le');
+   text=new TextDecoder().decode(b)+w.decode(b)+w.decode(b.subarray(1));
+   let total=0;for(const d of zip.file(/^classes\d*\.dex$/)){const x=await d.async('uint8array');total+=x.length;if(total>40e6){partial=true;break}code+=new TextDecoder('latin1').decode(x)}
+  }catch(err){read=false}
+  const found=re=>[...new Set(code.match(re)||[])].slice(0,15);
+  const bot=found(/api\.telegram\.org[\w\/:.-]*/g),ips=found(/https?:\/\/(\d{1,3}\.){3}\d{1,3}(:\d+)?/g),urls=found(/https?:\/\/[\w.-]+\.[a-z]{2,}[\w\/.?=&%-]*/gi).filter(x=>!/android\.com|google|w3\.org|apache|kotlin|github/i.test(x));
+  const checks=[C('Nama file',lure,'bad','Mirip modus undangan, resi, atau tagihan palsu','Tidak cocok dengan modus umum'),C('Struktur APK',!read,'warn','Tidak terbaca sebagai APK normal','Terbaca')];
+  const data=[];
+  if(lure)data.push(['Nama file','bad',f.name]);
+  if(read){
+   for(const [k,[lvl,d]] of Object.entries(perms)){const hit=new RegExp('android\\.permission\\.'+k+'(?![A-Z_])').test(text);checks.push(C(k,hit,lvl,d,'Tidak diminta'));if(hit)data.push([k,lvl,d])}
+   checks.push(C('Bot Telegram',bot.length,'bad','Kode memuat alamat bot Telegram','Tidak ditemukan'),C('Server berupa IP',ips.length,'warn','Kode menghubungi alamat IP','Tidak ditemukan'));
+   bot.forEach(x=>data.push(['Alamat bot Telegram','bad',x]));ips.forEach(x=>data.push(['Server IP','warn',x]));
+   urls.forEach(x=>data.push(['URL di dalam kode (belum tentu berbahaya)','ok',x]));
+   if(partial)data.push(['Pindaian sebagian','warn','Kode terlalu besar, tidak semuanya diperiksa.']);
+  }
+  let vt;
+  if(crypto.subtle){const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',buf))].map(v=>v.toString(16).padStart(2,'0')).join('');data.push(['SHA-256','ok',hash]);vt='https://www.virustotal.com/gui/file/'+hash}
+  if(id===job)report(f.name+' ('+(f.size/1048576).toFixed(1)+' MB)',checks,data,vt);
+ }catch(err){if(id===job)res.textContent=err.message}
+};
+</script></body></html>
